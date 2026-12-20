@@ -1,0 +1,8 @@
+# Build Log
+
+## Day 1 — 2026-12-19
+**Hours worked:** 4
+**Shipped today:** Named the product TokenTrim, scaffolded the Next.js 16 (App Router, TypeScript, Tailwind CSS v4) + shadcn/ui + Vitest + GitHub Actions CI foundation (`c4afb61`). Verified live December 2026 pricing, caching, batch rules, and benchmark evidence across 6 providers (18 models: OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, Groq) and shipped `src/lib/catalog/`, `PRICING_SOURCES.md`, `MODEL_TIERS.md`, and catalog tests (`005fe81`). Fixed fresh-checkout CI typecheck failure by adding `next typegen` before `tsc --noEmit` and using explicit `ReactNode` props in `RootLayout` (`4ccde7a`).
+**Learned:** Groq transitioned legacy self-serve Llama 3.1/3.3 endpoints to Enterprise Contact Sales and does not stack Batch API with prompt caching; DeepSeek replaces a separate batch endpoint with a 50% UTC off-peak discount; Gemini 3.8 Flash has introductory pricing valid through `2026-12-31`. Also learned Next.js 16 `LayoutProps` depends on `.next/types` unless `next typegen` runs first.
+**Stuck on:** Resolved a `vitest` peer dependency conflict with `@types/node@20` (upgraded `@types/node` to `^24`), fixed a remote URL typo (`tokentrim-.git`) on push, and debugged the first red CI check on `tsc --noEmit`.
+**Tomorrow:** Design centralized Zod workload schemas and build the 100% deterministic TypeScript Cost & Recommendation Engine (handling lever ordering, non-double-counting, top-3 model alternatives, routing split assumptions, and Meterline's 20% committed capacity discount) with at least 6 Vitest unit tests and `TESTS.md`.
