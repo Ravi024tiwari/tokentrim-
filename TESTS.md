@@ -30,5 +30,7 @@ npm run test:watch
 | `src/lib/__tests__/engine.test.ts` | Excludes models whose context windows are smaller than `avgInputTokens + avgOutputTokens` | Cost Engine |
 | `src/lib/__tests__/engine.test.ts` | Honestly flags `< $50/mo` efficient workloads and skips caching below 1,024 repeated prefix tokens | Cost Engine |
 | `src/lib/__tests__/engine.test.ts` | Aggregates multi-line workloads, returns top-3 model alternatives, and triggers `> $1,000/mo` Meterline CTA | Cost Engine |
-
-*(Additional LLM intake JSON output validation tests will be added in Day 3 alongside `/api/intake`.)*
+| `src/lib/__tests__/intake.test.ts` | Validates multi-workload LLM JSON output and preserves `inferredFields` vs explicit values | LLM Intake Validation |
+| `src/lib/__tests__/intake.test.ts` | Rejects hallucinated model IDs, non-JSON strings, and empty workload arrays from LLM output | LLM Intake Validation |
+| `src/lib/__tests__/intake.test.ts` | Rejects mismatched provider/model pairs and context-window overflows in LLM output | LLM Intake Validation |
+| `src/lib/__tests__/intake.test.ts` | Verifies bounded micro-USD reservation and actual cost calculation under the `$5/day` cap | Cost Safety / Budget |
