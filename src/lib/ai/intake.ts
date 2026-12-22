@@ -3,13 +3,18 @@ import { Output, generateText } from "ai";
 import { MODEL_CATALOG } from "@/lib/catalog";
 import { getServerEnv } from "@/lib/env";
 import {
-  llmIntakeOutputSchema,
+  llmWireIntakeOutputSchema,
   parseAndNormalizeIntakeOutput,
   type NormalizedIntakeWorkload,
 } from "@/lib/schemas";
 import { INTAKE_TIMEOUT_MS, MAX_INTAKE_OUTPUT_TOKENS } from "@/lib/security";
 
 export const INTAKE_MODEL_ID = "gemini-3.5-flash-lite";
+const INTAKE_FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite-preview",
+  "gemini-3.8-flash",
+] as const;
 
 export function buildIntakeSystemPrompt(): string {
   const catalogLines = MODEL_CATALOG.map(
@@ -66,56 +71,63 @@ export async function extractWorkloadsFromText(
   }
 
   const google = createGoogleGenerativeAI({ apiKey: geminiApiKey });
+  const system = buildIntakeSystemPrompt();
+  let lastReason: "timeout" | "invalid_output" | "provider_error" = "provider_error";
+  let accumulatedIn = 0;
+  let accumulatedOut = 0;
 
-  try {
-    const result = await generateText({
-      model: google(INTAKE_MODEL_ID),
-      system: buildIntakeSystemPrompt(),
-      prompt: description,
-      output: Output.object({
-        schema: llmIntakeOutputSchema,
-        name: "ExtractedWorkloads",
-        description:
-          "Structured list of current LLM workloads extracted from plain-English text.",
-      }),
-      maxOutputTokens: MAX_INTAKE_OUTPUT_TOKENS,
-      temperature: 0.1,
-      abortSignal: AbortSignal.timeout(INTAKE_TIMEOUT_MS),
-    });
+  for (const modelId of INTAKE_FALLBACK_MODELS) {
+    try {
+      const result = await generateText({
+        model: google(modelId),
+        system,
+        prompt: description,
+        output: Output.object({
+          schema: llmWireIntakeOutputSchema,
+          name: "ExtractedWorkloads",
+          description:
+            "Structured list of current LLM workloads extracted from plain-English text.",
+        }),
+        maxOutputTokens: MAX_INTAKE_OUTPUT_TOKENS,
+        maxRetries: 0,
+        temperature: 0.1,
+        abortSignal: AbortSignal.timeout(INTAKE_TIMEOUT_MS),
+      });
 
-    const inputTokens = result.usage?.inputTokens ?? 0;
-    const outputTokens = result.usage?.outputTokens ?? 0;
+      const inputTokens = result.usage?.inputTokens ?? 0;
+      const outputTokens = result.usage?.outputTokens ?? 0;
+      accumulatedIn += inputTokens;
+      accumulatedOut += outputTokens;
 
-    const normalized = parseAndNormalizeIntakeOutput(result.output);
-    if (!normalized.ok) {
-      return {
-        ok: false,
-        reason: "invalid_output",
-        message:
-          "AI intake returned fields that could not be validated. Please review or enter your workload manually.",
-        inputTokens,
-        outputTokens,
-      };
+      const normalized = parseAndNormalizeIntakeOutput(result.output);
+      if (normalized.ok) {
+        return {
+          ok: true,
+          workloads: normalized.workloads,
+          inputTokens: accumulatedIn,
+          outputTokens: accumulatedOut,
+        };
+      }
+
+      lastReason = "invalid_output";
+    } catch (error) {
+      const isAbort =
+        error instanceof Error &&
+        (error.name === "TimeoutError" || error.name === "AbortError");
+      lastReason = isAbort ? "timeout" : "provider_error";
     }
-
-    return {
-      ok: true,
-      workloads: normalized.workloads,
-      inputTokens,
-      outputTokens,
-    };
-  } catch (error) {
-    const isAbort =
-      error instanceof Error &&
-      (error.name === "TimeoutError" || error.name === "AbortError");
-    return {
-      ok: false,
-      reason: isAbort ? "timeout" : "provider_error",
-      message: isAbort
-        ? "AI intake timed out. Please fill in or adjust the workload manually below."
-        : "AI intake is temporarily unavailable. Please use the manual workload form below.",
-      inputTokens: 0,
-      outputTokens: 0,
-    };
   }
+
+  return {
+    ok: false,
+    reason: lastReason,
+    message:
+      lastReason === "timeout"
+        ? "AI intake timed out due to provider load. Please fill in or adjust the workload manually below."
+        : lastReason === "invalid_output"
+          ? "AI intake returned fields that could not be validated. Please review or enter your workload manually."
+          : "AI intake is temporarily experiencing high demand. Please use the manual workload form below.",
+    inputTokens: accumulatedIn,
+    outputTokens: accumulatedOut,
+  };
 }

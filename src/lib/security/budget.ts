@@ -7,13 +7,16 @@ import { dailyLlmSpend, getDb } from "@/db";
 export const DAILY_LLM_BUDGET_MICRO_USD = 5_000_000;
 
 export const MAX_INTAKE_OUTPUT_TOKENS = 1_200;
-export const INTAKE_TIMEOUT_MS = 12_000;
+export const INTAKE_TIMEOUT_MS = 9_000;
 
 /**
  * Gemini 3.5 Flash-Lite rates ($0.30 / 1M input, $2.50 / 1M output).
+ * Conservative reservation upper bound ($0.75 / $3.75) also covers fallback
+ * to Gemini 3.8 Flash if the primary model returns a transient 503.
  */
 const INPUT_MICRO_USD_PER_1M = 300_000;
 const OUTPUT_MICRO_USD_PER_1M = 2_500_000;
+const FALLBACK_MAX_RESERVATION_MICRO_USD = 6_500;
 
 /**
  * Conservative worst-case input tokens (system prompt + catalog + 2,000-char user text).
@@ -37,9 +40,12 @@ export function calculateActualCostMicroUsd(
 }
 
 export function estimateMaxReservationMicroUsd(): number {
-  return calculateActualCostMicroUsd(
-    MAX_ESTIMATED_INPUT_TOKENS,
-    MAX_INTAKE_OUTPUT_TOKENS,
+  return Math.max(
+    FALLBACK_MAX_RESERVATION_MICRO_USD,
+    calculateActualCostMicroUsd(
+      MAX_ESTIMATED_INPUT_TOKENS,
+      MAX_INTAKE_OUTPUT_TOKENS,
+    ),
   );
 }
 

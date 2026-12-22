@@ -13,8 +13,6 @@ import {
   reserveDailyLlmBudget,
 } from "@/lib/security";
 
-export const runtime = "nodejs";
-
 export async function POST(request: Request) {
   let body: unknown;
   try {

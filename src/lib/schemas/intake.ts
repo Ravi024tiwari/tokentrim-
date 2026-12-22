@@ -54,6 +54,31 @@ export const llmIntakeOutputSchema = z.object({
   workloads: z.array(llmExtractedWorkloadSchema).min(1).max(10),
 });
 
+/**
+ * Simplified wire schema sent to Gemini's constrained JSON decoder.
+ * Omits numeric/string min/max bounds so the provider's grammar compiler stays
+ * well within serving state limits; strict bounds are enforced afterward by
+ * `parseAndNormalizeIntakeOutput`.
+ */
+export const llmWireIntakeOutputSchema = z.object({
+  workloads: z.array(
+    z.object({
+      name: z.string(),
+      provider: providerIdSchema,
+      modelId: z.string(),
+      monthlyRequests: z.number(),
+      avgInputTokens: z.number(),
+      avgOutputTokens: z.number(),
+      taskType: taskTypeSchema,
+      qualityRequirement: qualityRequirementSchema,
+      repeatedPrefixPct: z.number(),
+      batchEligiblePct: z.number(),
+      inferredFields: z.array(inferredFieldNameSchema),
+      assumptionsNote: z.string().optional(),
+    }),
+  ),
+});
+
 export type LlmExtractedWorkload = z.infer<typeof llmExtractedWorkloadSchema>;
 export type LlmIntakeOutput = z.infer<typeof llmIntakeOutputSchema>;
 

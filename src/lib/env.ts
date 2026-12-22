@@ -1,13 +1,25 @@
 import { z } from "zod";
 
+const optionalEnvString = z.preprocess(
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
+  z.string().min(1).optional(),
+);
+
+const optionalEnvUrl = z.preprocess(
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
+  z.string().url().optional(),
+);
+
 const serverEnvSchema = z.object({
-  DATABASE_URL: z.string().min(1).optional(),
-  GOOGLE_GENERATIVE_AI_API_KEY: z.string().min(1).optional(),
-  GEMINI_API_KEY: z.string().min(1).optional(),
-  RESEND_API_KEY: z.string().min(1).optional(),
-  RESEND_FROM_EMAIL: z.string().min(1).optional(),
-  RATE_LIMIT_SALT: z.string().min(1).optional(),
-  NEXT_PUBLIC_APP_URL: z.string().url().optional(),
+  DATABASE_URL: optionalEnvString,
+  GOOGLE_GENERATIVE_AI_API_KEY: optionalEnvString,
+  GEMINI_API_KEY: optionalEnvString,
+  RESEND_API_KEY: optionalEnvString,
+  RESEND_FROM_EMAIL: optionalEnvString,
+  RATE_LIMIT_SALT: optionalEnvString,
+  NEXT_PUBLIC_APP_URL: optionalEnvUrl,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema> & {
