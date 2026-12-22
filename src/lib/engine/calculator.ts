@@ -285,7 +285,7 @@ function buildRecommendationReason(
     }
   } else {
     parts.push(
-      `Switch to ${recommended.model.name} (${PROVIDERS[recommended.model.provider].name}, ${tier} tier for ${line.taskType.replace("_", " ")}) to save $${roundUsd(downgradeSavingsUsd).toLocaleString()}/mo on base token rates${
+      `Switch to ${recommended.model.name} (${PROVIDERS[recommended.model.provider].name}, ${tier} tier for ${line.taskType.replace("_", " ")}) to save $${roundUsd(downgradeSavingsUsd).toLocaleString("en-US")}/mo on base token rates${
         recommended.cachingApplied || recommended.batchSavingsUsd > 0
           ? ", plus provider caching/batch discounts on the new model"
           : ""
@@ -440,7 +440,7 @@ export function analyzeWorkloadLine(
   const notes: string[] = [];
   if (currentEval.longContextApplied) {
     notes.push(
-      `Long-context pricing applied on ${currentModel.name} (avg input > ${currentModel.longContextThresholdTokens?.toLocaleString()} tokens).`,
+      `Long-context pricing applied on ${currentModel.name} (avg input > ${currentModel.longContextThresholdTokens?.toLocaleString("en-US")} tokens).`,
     );
   }
   if (bestCandidate.cachingSkippedReason) {

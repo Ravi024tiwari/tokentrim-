@@ -85,7 +85,7 @@ export const workloadLineSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["avgInputTokens"],
-        message: `Combined input + output (${totalTokensPerRequest.toLocaleString()} tokens) exceeds ${model.name}'s ${model.contextWindowTokens.toLocaleString()}-token context window.`,
+        message: `Combined input + output (${totalTokensPerRequest.toLocaleString("en-US")} tokens) exceeds ${model.name}'s ${model.contextWindowTokens.toLocaleString("en-US")}-token context window.`,
       });
     }
   });
