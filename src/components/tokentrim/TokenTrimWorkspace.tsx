@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,12 +13,39 @@ import {
   type NormalizedIntakeWorkload,
   type WorkloadLineInput,
 } from "@/lib/schemas";
-import { ResultsDashboard } from "@/components/results/ResultsDashboard";
 import { PlainEnglishIntake } from "./PlainEnglishIntake";
 import { WORKLOAD_PRESETS } from "./presets";
-import { SaveLeadDialog } from "./SaveLeadDialog";
 import type { InferredFieldsByWorkloadId } from "./types";
-import { WorkloadForm } from "./WorkloadForm";
+
+const WorkloadForm = dynamic(
+  () => import("./WorkloadForm").then((mod) => mod.WorkloadForm),
+  {
+    loading: () => (
+      <div className="rounded-lg border border-border bg-card p-6 text-xs text-muted-foreground">
+        Loading workload configuration editor...
+      </div>
+    ),
+  },
+);
+
+const ResultsDashboard = dynamic(
+  () =>
+    import("@/components/results/ResultsDashboard").then(
+      (mod) => mod.ResultsDashboard,
+    ),
+  {
+    loading: () => (
+      <div className="rounded-lg border border-border bg-card p-6 text-xs text-muted-foreground">
+        Rendering optimization breakdown...
+      </div>
+    ),
+  },
+);
+
+const SaveLeadDialog = dynamic(
+  () => import("./SaveLeadDialog").then((mod) => mod.SaveLeadDialog),
+  { ssr: false },
+);
 
 const STORAGE_KEY = "tokentrim:draft:v1";
 
@@ -529,20 +557,22 @@ export function TokenTrimWorkspace() {
         )}
       </div>
 
-      <SaveLeadDialog
-        open={leadDialogOpen}
-        intentType={leadIntent}
-        workloads={analyzedWorkloads}
-        existingSlug={savedReport?.slug ?? null}
-        onOpenChange={setLeadDialogOpen}
-        onSaved={(slug, reportUrl) => {
-          setSavedReport({
-            slug,
-            reportPath: `/report/${slug}`,
-            reportUrl,
-          });
-        }}
-      />
+      {leadDialogOpen && (
+        <SaveLeadDialog
+          open={leadDialogOpen}
+          intentType={leadIntent}
+          workloads={analyzedWorkloads}
+          existingSlug={savedReport?.slug ?? null}
+          onOpenChange={setLeadDialogOpen}
+          onSaved={(slug, reportUrl) => {
+            setSavedReport({
+              slug,
+              reportPath: `/report/${slug}`,
+              reportUrl,
+            });
+          }}
+        />
+      )}
     </div>
   );
 }
