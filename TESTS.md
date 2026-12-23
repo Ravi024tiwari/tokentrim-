@@ -34,3 +34,5 @@ npm run test:watch
 | `src/lib/__tests__/intake.test.ts` | Rejects hallucinated model IDs, non-JSON strings, and empty workload arrays from LLM output | LLM Intake Validation |
 | `src/lib/__tests__/intake.test.ts` | Rejects mismatched provider/model pairs and context-window overflows in LLM output | LLM Intake Validation |
 | `src/lib/__tests__/intake.test.ts` | Verifies bounded micro-USD reservation and actual cost calculation under the `$5/day` cap | Cost Safety / Budget |
+| `src/lib/__tests__/leads.test.ts` | Validates lead capture payloads with required email and optional company, role, and spend band | Lead & Report Validation |
+| `src/lib/__tests__/leads.test.ts` | Rejects malformed emails and lead submissions missing both `reportSlug` and `workloads` | Lead & Report Validation |

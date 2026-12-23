@@ -1,17 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import Link from "next/link";
+import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { analyzeWorkloads, type AggregateOptimizationReport } from "@/lib/engine";
 import {
   analyzeWorkloadsSchema,
   type InferredFieldName,
+  type LeadIntentType,
   type NormalizedIntakeWorkload,
   type WorkloadLineInput,
 } from "@/lib/schemas";
 import { ResultsDashboard } from "@/components/results/ResultsDashboard";
 import { PlainEnglishIntake } from "./PlainEnglishIntake";
 import { WORKLOAD_PRESETS } from "./presets";
+import { SaveLeadDialog } from "./SaveLeadDialog";
 import type { InferredFieldsByWorkloadId } from "./types";
 import { WorkloadForm } from "./WorkloadForm";
 
@@ -36,10 +40,24 @@ export function TokenTrimWorkspace() {
   const [inferredMap, setInferredMap] = useState<InferredFieldsByWorkloadId>({});
   const [needsReviewBanner, setNeedsReviewBanner] = useState(false);
   const [report, setReport] = useState<AggregateOptimizationReport | null>(null);
+  const [analyzedWorkloads, setAnalyzedWorkloads] = useState<WorkloadLineInput[]>(
+    DEFAULT_PRESET.workloads,
+  );
   const [activeStep, setActiveStep] = useState<1 | 2 | 3>(1);
   const [transitionDir, setTransitionDir] = useState<"forward" | "back">("forward");
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [stepperError, setStepperError] = useState<string | null>(null);
+
+  // Share & Lead capture state
+  const [savedReport, setSavedReport] = useState<{
+    slug: string;
+    reportPath: string;
+    reportUrl: string;
+  } | null>(null);
+  const [isCreatingShare, setIsCreatingShare] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [copiedShare, setCopiedShare] = useState(false);
+  const [leadDialogOpen, setLeadDialogOpen] = useState(false);
+  const [leadIntent, setLeadIntent] = useState<LeadIntentType>("save_report");
 
   const hydratedRef = useRef(false);
   const draftWorkloadsRef = useRef<WorkloadLineInput[]>(DEFAULT_PRESET.workloads);
@@ -128,14 +146,15 @@ export function TokenTrimWorkspace() {
           return;
         }
         const computed = analyzeWorkloads(validation.data.workloads);
+        setAnalyzedWorkloads(validation.data.workloads);
         setReport(computed);
         setNeedsReviewBanner(false);
-        setActionNotice(null);
+        setSavedReport(null);
+        setShareError(null);
       }
 
       setTransitionDir(nextStep >= activeStep ? "forward" : "back");
       setActiveStep(nextStep);
-      // Sync latest draft into externalWorkloads when navigating back to form
       if (nextStep === 2) {
         setExternalWorkloads(draftWorkloadsRef.current);
         setFormRevision((r) => r + 1);
@@ -206,6 +225,8 @@ export function TokenTrimWorkspace() {
     setInferredMap(nextInferred);
     setNeedsReviewBanner(true);
     setReport(null);
+    setSavedReport(null);
+    setShareError(null);
     setTransitionDir("forward");
     setActiveStep(2);
     setTimeout(scrollWorkspaceIntoView, 40);
@@ -221,6 +242,8 @@ export function TokenTrimWorkspace() {
     setInferredMap({});
     setNeedsReviewBanner(false);
     setReport(null);
+    setSavedReport(null);
+    setShareError(null);
     setStepperError(null);
     setTransitionDir("forward");
     setActiveStep(2);
@@ -235,9 +258,10 @@ export function TokenTrimWorkspace() {
     setInferredMap({});
     setNeedsReviewBanner(false);
     setReport(null);
+    setSavedReport(null);
+    setShareError(null);
     setTransitionDir("back");
     setActiveStep(1);
-    setActionNotice(null);
     setStepperError(null);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
@@ -251,18 +275,73 @@ export function TokenTrimWorkspace() {
     draftWorkloadsRef.current = validWorkloads;
     persistDraft(plainEnglishText, validWorkloads, inferredMap);
     const computed = analyzeWorkloads(validWorkloads);
+    setAnalyzedWorkloads(validWorkloads);
     setReport(computed);
-    setActionNotice(null);
+    setSavedReport(null);
+    setShareError(null);
     setStepperError(null);
     setTransitionDir("forward");
     setActiveStep(3);
     setTimeout(scrollWorkspaceIntoView, 40);
   }
 
-  function handleDay5ActionPreview(kind: string) {
-    setActionNotice(
-      `${kind} will connect to persistent report links & Resend email delivery in Day 5.`,
-    );
+  async function handleCreatePublicShareLink() {
+    if (savedReport) {
+      try {
+        await navigator.clipboard.writeText(savedReport.reportUrl);
+        setCopiedShare(true);
+        setTimeout(() => setCopiedShare(false), 2000);
+      } catch {
+        // Ignore clipboard denial
+      }
+      return;
+    }
+
+    setIsCreatingShare(true);
+    setShareError(null);
+    try {
+      const response = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workloads: analyzedWorkloads }),
+      });
+
+      const data = (await response.json()) as {
+        ok?: boolean;
+        slug?: string;
+        reportPath?: string;
+        reportUrl?: string;
+        message?: string;
+      };
+
+      if (!response.ok || !data.ok || !data.slug || !data.reportUrl) {
+        setShareError(data.message ?? "Could not create shareable link.");
+        return;
+      }
+
+      setSavedReport({
+        slug: data.slug,
+        reportPath: data.reportPath ?? `/report/${data.slug}`,
+        reportUrl: data.reportUrl,
+      });
+
+      try {
+        await navigator.clipboard.writeText(data.reportUrl);
+        setCopiedShare(true);
+        setTimeout(() => setCopiedShare(false), 2000);
+      } catch {
+        // Clipboard optional
+      }
+    } catch {
+      setShareError("Network error while creating public report URL.");
+    } finally {
+      setIsCreatingShare(false);
+    }
+  }
+
+  function openLeadDialog(intent: LeadIntentType) {
+    setLeadIntent(intent);
+    setLeadDialogOpen(true);
   }
 
   const steps: Array<{
@@ -376,31 +455,94 @@ export function TokenTrimWorkspace() {
 
         {activeStep === 3 && report && (
           <div className="space-y-4">
-            {actionNotice && (
+            {isCreatingShare && (
               <div
                 role="status"
-                className="animate-in fade-in slide-in-from-top-2 duration-200 rounded-md border border-primary/30 bg-emerald-50/70 px-4 py-2.5 text-xs font-medium text-emerald-950"
+                className="flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground"
               >
-                {actionNotice}
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+                Generating public anonymized report URL...
               </div>
             )}
+
+            {shareError && (
+              <div
+                role="alert"
+                className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+              >
+                {shareError}
+              </div>
+            )}
+
+            {savedReport && (
+              <div
+                role="status"
+                className="animate-in fade-in slide-in-from-top-2 duration-200 flex flex-col justify-between gap-3 rounded-lg border border-emerald-300 bg-emerald-50/75 px-4 py-3 text-xs text-emerald-950 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold">
+                    Public Shareable Report Ready (PII stripped)
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-emerald-900">
+                    {savedReport.reportUrl}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCreatePublicShareLink}
+                    className="h-8 gap-1 bg-white text-xs"
+                  >
+                    {copiedShare ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        Copy Link
+                      </>
+                    )}
+                  </Button>
+                  <Button asChild size="sm" className="h-8 gap-1 text-xs">
+                    <Link href={savedReport.reportPath}>
+                      Open
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <ResultsDashboard
               report={report}
               onEditWorkloadsClick={() => goToStep(2)}
-              onSaveReportClick={() => handleDay5ActionPreview("Email & Save Report")}
-              onBookCallClick={() =>
-                handleDay5ActionPreview("Meterline Consultation Booking")
-              }
-              onPriceDropAlertClick={() =>
-                handleDay5ActionPreview("Price-Drop Alert Signup")
-              }
-              onShareClick={() =>
-                handleDay5ActionPreview("Public Share URL & Dynamic OG Card")
-              }
+              onSaveReportClick={() => openLeadDialog("save_report")}
+              onBookCallClick={() => openLeadDialog("meterline_consultation")}
+              onPriceDropAlertClick={() => openLeadDialog("price_drop_alert")}
+              onShareClick={handleCreatePublicShareLink}
             />
           </div>
         )}
       </div>
+
+      <SaveLeadDialog
+        open={leadDialogOpen}
+        intentType={leadIntent}
+        workloads={analyzedWorkloads}
+        existingSlug={savedReport?.slug ?? null}
+        onOpenChange={setLeadDialogOpen}
+        onSaved={(slug, reportUrl) => {
+          setSavedReport({
+            slug,
+            reportPath: `/report/${slug}`,
+            reportUrl,
+          });
+        }}
+      />
     </div>
   );
 }
