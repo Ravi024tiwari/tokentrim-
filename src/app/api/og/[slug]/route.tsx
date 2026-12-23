@@ -38,6 +38,16 @@ export async function GET(
     : "0%";
   const workloadCount = results ? results.workloads.length : 0;
 
+  const badgeText = `${workloadCount} Workload${workloadCount === 1 ? "" : "s"} Analyzed`;
+  const kickerText = results?.alreadyEfficientOrLowSavings
+    ? "Stack Cost Health Check"
+    : "Estimated Annual LLM API Savings";
+  const annualText = `${annualSavings}/yr`;
+  const cutText = `(${cutPct} reduction)`;
+  const subtitleText = `Saves ${monthlySavings}/mo across model tiers, prompt caching, batching, and committed capacity.`;
+  const currentText = `${currentMonthly}/mo`;
+  const optimizedText = `${optimizedMonthly}/mo`;
+
   return new ImageResponse(
     (
       <div
@@ -54,7 +64,6 @@ export async function GET(
           border: "12px solid #0b6b4f",
         }}
       >
-        {/* Top Row */}
         <div
           style={{
             display: "flex",
@@ -91,6 +100,7 @@ export async function GET(
 
           <div
             style={{
+              display: "flex",
               backgroundColor: "#e6f2ed",
               color: "#09533d",
               border: "2px solid #99d5bf",
@@ -100,11 +110,10 @@ export async function GET(
               fontWeight: 700,
             }}
           >
-            {workloadCount} Workload{workloadCount === 1 ? "" : "s"} Analyzed
+            {badgeText}
           </div>
         </div>
 
-        {/* Center Hero Savings Figure */}
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <span
             style={{
@@ -115,9 +124,7 @@ export async function GET(
               color: "#0b6b4f",
             }}
           >
-            {results?.alreadyEfficientOrLowSavings
-              ? "Stack Cost Health Check"
-              : "Estimated Annual LLM API Savings"}
+            {kickerText}
           </span>
           <div
             style={{
@@ -134,7 +141,7 @@ export async function GET(
                 color: "#0b6b4f",
               }}
             >
-              {annualSavings}/yr
+              {annualText}
             </span>
             <span
               style={{
@@ -143,15 +150,14 @@ export async function GET(
                 color: "#141716",
               }}
             >
-              ({cutPct} reduction)
+              {cutText}
             </span>
           </div>
           <span style={{ fontSize: "24px", color: "#525754" }}>
-            Saves {monthlySavings}/mo across model tiers, prompt caching, batching, and committed capacity.
+            {subtitleText}
           </span>
         </div>
 
-        {/* Bottom Comparison Cards */}
         <div style={{ display: "flex", gap: "24px" }}>
           <div
             style={{
@@ -168,7 +174,7 @@ export async function GET(
               Current Monthly Spend
             </span>
             <span style={{ fontSize: "36px", fontWeight: 800, marginTop: "4px" }}>
-              {currentMonthly}/mo
+              {currentText}
             </span>
           </div>
 
@@ -187,7 +193,7 @@ export async function GET(
               Optimized Monthly Spend (w/ Meterline)
             </span>
             <span style={{ fontSize: "36px", fontWeight: 800, marginTop: "4px" }}>
-              {optimizedMonthly}/mo
+              {optimizedText}
             </span>
           </div>
         </div>
